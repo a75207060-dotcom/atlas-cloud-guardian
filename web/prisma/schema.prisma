@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String?
+  locale       String   @default("en")
+  role         String   @default("user")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  wallet        Wallet?
+  sessions      Session[]
+  conversations Conversation[]
+  usageRecords  UsageRecord[]
+  creditTxns    CreditTransaction[]
+}
+
+model Wallet {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dailyGrant  Int      @default(500)
+  dailyUsed   Float    @default(0)
+  lastResetAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Provider {
+  id     String @id @default(cuid())
+  slug   String @unique
+  name   String
+  status String @default("not_configured")
+}
+
+model ModelRecord {
+  id              String  @id @default(cuid())
+  slug            String  @unique
+  displayName     String
+  providerSlug    String
+  providerModelId String
+  family          String
+  category        String
+  description     String
+  contextWindow   Int?
+  reasoning       Boolean @default(false)
+  toolCalling     Boolean @default(false)
+  vision          Boolean @default(false)
+  imageGeneration Boolean @default(false)
+  inputPer1MUsd   Float?
+  outputPer1MUsd  Float?
+  creditPer1kIn   Float   @default(1)
+  creditPer1kOut  Float   @default(2)
+  status          String  @default("draft")
+  featured        Boolean @default(false)
+  docsUrl         String?
+  verification    String  @default("provider_verification_required")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  conversations Conversation[]
+
+  @@index([providerSlug])
+  @@index([category])
+}
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String   @default("New chat")
+  modelSlug String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  model    ModelRecord   @relation(fields: [modelSlug], references: [slug])
+  messages Message[]
+
+  @@index([userId])
+  @@index([modelSlug])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  role           String
+  content        String
+  modelSlug      String?
+  reasoning      String?
+  tokensIn       Int?
+  tokensOut      Int?
+  creditsCharged Float?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model UsageRecord {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  modelSlug      String
+  providerSlug   String
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  creditsCharged Float    @default(0)
+  requestId      String?
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+  @@index([modelSlug])
+}
+
+model CreditTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type         String
+  amount       Float
+  balanceAfter Float
+  refId        String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId])
+}
